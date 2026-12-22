@@ -1,0 +1,63 @@
+@import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --color-ink: #0f1535;
+  --color-mute: #5b6385;
+  --color-faint: #8d94b3;
+  --color-line: #dfe3f3;
+  --color-canvas: #eef0fb;
+  --color-accent: #5b3df5;
+  --color-surface: #ffffff;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Dark theme: the same names, darker values. Pages follow automatically. */
+html.dark {
+  color-scheme: dark;
+  --color-ink: #e9ebfa;
+  --color-mute: #a6acc9;
+  --color-faint: #7d84a6;
+  --color-line: #2b3055;
+  --color-canvas: #0c0f24;
+  --color-surface: #161a38;
+  --color-accent: #8f7bff;
+}
+
+/* Soft colour badges and alerts need darker backgrounds with lighter text */
+html.dark .bg-emerald-100 { background-color: rgb(16 185 129 / 0.16); }
+html.dark .bg-rose-100 { background-color: rgb(244 63 94 / 0.16); }
+html.dark .bg-rose-50 { background-color: rgb(244 63 94 / 0.12); }
+html.dark .hover\:bg-rose-50:hover { background-color: rgb(244 63 94 / 0.14); }
+html.dark .bg-amber-100 { background-color: rgb(245 158 11 / 0.16); }
+html.dark .bg-sky-100 { background-color: rgb(14 165 233 / 0.16); }
+html.dark .bg-violet-100 { background-color: rgb(139 92 246 / 0.2); }
+html.dark .bg-slate-100 { background-color: rgb(148 163 184 / 0.14); }
+html.dark .bg-slate-300 { background-color: #3a4068; }
+html.dark .text-emerald-700, html.dark .text-emerald-600 { color: #6ee7b7; }
+html.dark .text-rose-700, html.dark .text-rose-600, html.dark .hover\:text-rose-600:hover { color: #fda4af; }
+html.dark .text-amber-800, html.dark .text-amber-600 { color: #fcd34d; }
+html.dark .text-sky-700, html.dark .text-sky-600 { color: #7dd3fc; }
+html.dark .text-violet-700 { color: #c4b5fd; }
+html.dark .text-indigo-600 { color: #a5b4fc; }
+html.dark .text-slate-600 { color: #cbd5e1; }
