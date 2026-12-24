@@ -1,21 +1,38 @@
+const dotenv = require("dotenv");
+dotenv.config();
 
 const express = require("express");
 const cors = require("cors");
-const dotenv = require("dotenv");
 
 const connectDB = require("./config/db");
+const { notFound, errorHandler } = require("./middleware/error");
 
-dotenv.config();
+const authRoutes = require("./routes/authRoutes");
+const userRoutes = require("./routes/userRoutes");
+const productRoutes = require("./routes/productRoutes");
+const orderRoutes = require("./routes/orderRoutes");
 
 const app = express();
+app.disable("x-powered-by");
+
+// CLIENT_URL can hold several addresses separated by commas
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((url) => url.trim().replace(/\/$/, ""))
+  .filter(Boolean);
 
 app.use(
   cors({
-    origin: process.env.CLIENT_URL,
+    origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
   })
 );
 
-app.use(express.json());
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  next();
+});
+
+app.use(express.json({ limit: "100kb" }));
 
 app.get("/", (req, res) => {
   res.json({
@@ -31,9 +48,27 @@ app.get("/api/health", (req, res) => {
   });
 });
 
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/orders", orderRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
+
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
+  const missing = ["MONGODB_URI", "JWT_SECRET"].filter((name) => !process.env[name]);
+  if (missing.length) {
+    console.error(`Missing in .env: ${missing.join(", ")}`);
+    process.exit(1);
+  }
+  if (process.env.JWT_SECRET.length < 32) {
+    console.error("JWT_SECRET is too short. Use at least 32 characters.");
+    process.exit(1);
+  }
+
   await connectDB();
 
   app.listen(PORT, () => {
@@ -41,4 +76,7 @@ const startServer = async () => {
   });
 };
 
-startServer();
+// Runs only with "npm start" / "npm run dev", so tests can load the app without starting it
+if (require.main === module) startServer();
+
+module.exports = app;
