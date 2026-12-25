@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Search,
@@ -6,6 +6,7 @@ import {
   Trash2,
   Pencil,
   Mail,
+  Lock,
   UserRound,
   UserCheck,
   UserX,
@@ -28,20 +29,21 @@ import {
   EmptyState,
   SortHeader,
   Pagination,
+  TableSkeleton,
+  ErrorState,
   inputClass,
   useToast,
 } from "./ui";
-import useLocalStorage from "../hooks/useLocalStorage";
-import { initialUsers } from "../data/users";
-
+import useList from "../hooks/useList";
+import { api } from "../services/api";
 
 const PAGE_SIZE = 5;
 const roleTone = { Admin: "violet", Editor: "blue", User: "slate" };
-const emptyForm = { name: "", email: "", role: "User" };
+const emptyForm = { name: "", email: "", role: "User", password: "" };
 const roles = ["All", "Admin", "Editor", "User"];
 
 const Users = () => {
-  const [users, setUsers] = useLocalStorage("nexus_users", initialUsers);
+  const { items: users, setItems: setUsers, loading, error, reload } = useList("/api/users", "users");
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(urlQuery);
@@ -60,6 +62,7 @@ const Users = () => {
   const [editingId, setEditingId] = useState(null); // null = adding a new user
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [userToDelete, setUserToDelete] = useState(null);
   const [toast, showToast] = useToast();
 
@@ -98,50 +101,62 @@ const Users = () => {
 
   const openEdit = (user) => {
     setEditingId(user.id);
-    setForm({ name: user.name, email: user.email, role: user.role });
+    setForm({ name: user.name, email: user.email, role: user.role, password: "" });
     setFormError("");
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    const name = form.name.trim();
-    const email = form.email.trim();
+    setFormError("");
+    setSaving(true);
 
-    const duplicate = users.some(
-      (u) => u.id !== editingId && u.email.toLowerCase() === email.toLowerCase()
-    );
-    if (duplicate) {
-      setFormError("Another user already has this email.");
-      return;
-    }
+    const payload = { name: form.name.trim(), email: form.email.trim(), role: form.role };
+    if (form.password) payload.password = form.password;
 
-    if (editingId) {
-      setUsers((prev) =>
-        prev.map((u) => (u.id === editingId ? { ...u, name, email, role: form.role } : u))
-      );
-      showToast(`${name} updated`);
-    } else {
-      setUsers((prev) => [{ id: Date.now(), name, email, role: form.role, status: "Active" }, ...prev]);
-      setPage(1);
-      showToast(`${name} added`);
+    try {
+      if (editingId) {
+        const { user } = await api.put(`/api/users/${editingId}`, payload);
+        setUsers((prev) => prev.map((u) => (u.id === editingId ? user : u)));
+        showToast(`${user.name} updated`);
+      } else {
+        const { user } = await api.post("/api/users", payload);
+        setUsers((prev) => [user, ...prev]);
+        setPage(1);
+        showToast(`${user.name} added`);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
-  const confirmDelete = () => {
-    setUsers((prev) => prev.filter((u) => u.id !== userToDelete.id));
-    showToast(`${userToDelete.name} deleted`);
+  const confirmDelete = async () => {
+    const target = userToDelete;
     setUserToDelete(null);
+    try {
+      await api.del(`/api/users/${target.id}`);
+      setUsers((prev) => prev.filter((u) => u.id !== target.id));
+      showToast(`${target.name} deleted`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   };
 
-  const toggleStatus = (id) =>
-    setUsers((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, status: u.status === "Active" ? "Inactive" : "Active" } : u))
-    );
+  const toggleStatus = async (user) => {
+    const status = user.status === "Active" ? "Inactive" : "Active";
+    try {
+      const { user: updated } = await api.put(`/api/users/${user.id}`, { status });
+      setUsers((prev) => prev.map((u) => (u.id === user.id ? updated : u)));
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  };
 
   const statusBadge = (user) => (
-    <button onClick={() => toggleStatus(user.id)} title="Click to change status" className="rounded-md">
+    <button onClick={() => toggleStatus(user)} title="Click to change status" className="rounded-md">
       <Badge tone={user.status === "Active" ? "green" : "red"} dot>
         {user.status}
       </Badge>
@@ -168,6 +183,17 @@ const Users = () => {
   );
 
   const sortProps = { sortKey, sortDir, onSort: toggleSort };
+
+  if (loading || error) {
+    return (
+      <Page>
+        <PageHeader title="Users" subtitle={loading ? "Loading your users..." : "Something went wrong."} />
+        <Card className="overflow-hidden">
+          {loading ? <TableSkeleton /> : <ErrorState message={error} onRetry={reload} />}
+        </Card>
+      </Page>
+    );
+  }
 
   return (
     <Page>
@@ -319,6 +345,22 @@ const Users = () => {
               className={inputClass}
             />
           </Field>
+          <Field
+            label={editingId ? "New password" : "Password"}
+            icon={Lock}
+            hint={editingId ? "Leave blank to keep the current password." : "Use at least 8 characters."}
+          >
+            <input
+              type="password"
+              autoComplete="new-password"
+              required={!editingId}
+              minLength={8}
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder={editingId ? "Leave blank to keep it" : "At least 8 characters"}
+              className={inputClass}
+            />
+          </Field>
           <Field label="Role">
             <select
               value={form.role}
@@ -334,7 +376,9 @@ const Users = () => {
             <GhostButton type="button" onClick={() => setModalOpen(false)}>
               Cancel
             </GhostButton>
-            <PrimaryButton type="submit">{editingId ? "Save changes" : "Add user"}</PrimaryButton>
+            <PrimaryButton type="submit" disabled={saving}>
+              {saving ? "Saving..." : editingId ? "Save changes" : "Add user"}
+            </PrimaryButton>
           </div>
         </form>
       </Modal>

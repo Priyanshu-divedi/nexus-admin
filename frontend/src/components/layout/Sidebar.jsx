@@ -15,7 +15,7 @@ import { useAuth, initialsOf } from "../../context/AuthContext";
 
 const menuItems = [
   { name: "Dashboard", path: "/", icon: LayoutDashboard },
-  { name: "Users", path: "/users", icon: Users },
+  { name: "Users", path: "/users", icon: Users, adminOnly: true },
   { name: "Products", path: "/products", icon: Package },
   { name: "Orders", path: "/orders", icon: ShoppingBag },
   { name: "Analytics", path: "/analytics", icon: ChartNoAxesCombined },
@@ -69,7 +69,9 @@ const Sidebar = ({ open, onClose, collapsed = false }) => {
         </div>
 
         <nav className="flex-1 space-y-1">
-          {menuItems.map((item) => {
+          {menuItems
+            .filter((item) => !item.adminOnly || user?.role === "Admin")
+            .map((item) => {
             const Icon = item.icon;
             return (
               <NavLink

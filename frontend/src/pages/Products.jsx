@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   PackageX,
   Search,
+  AlertCircle,
 } from "lucide-react";
 import {
   Page,
@@ -25,12 +26,13 @@ import {
   EmptyState,
   SortHeader,
   Pagination,
+  TableSkeleton,
+  ErrorState,
   inputClass,
   useToast,
 } from "./ui";
-import useLocalStorage from "../hooks/useLocalStorage";
-import { initialProducts } from "../data/products";
-
+import useList from "../hooks/useList";
+import { api } from "../services/api";
 
 const PAGE_SIZE = 5;
 const categories = ["Electronics", "Accessories", "Office", "General"];
@@ -44,7 +46,7 @@ const stockInfo = (stock) => {
 };
 
 const Products = () => {
-  const [products, setProducts] = useLocalStorage("nexus_products", initialProducts);
+  const { items: products, setItems: setProducts, loading, error, reload } = useList("/api/products", "products");
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(urlQuery);
@@ -62,6 +64,8 @@ const Products = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null); // null = adding a new product
   const [form, setForm] = useState(emptyForm);
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState(null);
   const [toast, showToast] = useToast();
 
@@ -99,38 +103,58 @@ const Products = () => {
   const openAdd = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setFormError("");
     setModalOpen(true);
   };
 
   const openEdit = (p) => {
     setEditingId(p.id);
     setForm({ name: p.name, category: p.category, price: String(p.price), stock: String(p.stock) });
+    setFormError("");
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    const item = {
+    setFormError("");
+    setSaving(true);
+
+    const payload = {
       name: form.name.trim(),
       category: form.category,
       price: Number(form.price),
       stock: Number(form.stock),
     };
-    if (editingId) {
-      setProducts((prev) => prev.map((p) => (p.id === editingId ? { ...p, ...item } : p)));
-      showToast(`${item.name} updated`);
-    } else {
-      setProducts((prev) => [{ id: Date.now(), ...item }, ...prev]);
-      setPage(1);
-      showToast(`${item.name} added`);
+
+    try {
+      if (editingId) {
+        const { product } = await api.put(`/api/products/${editingId}`, payload);
+        setProducts((prev) => prev.map((p) => (p.id === editingId ? product : p)));
+        showToast(`${product.name} updated`);
+      } else {
+        const { product } = await api.post("/api/products", payload);
+        setProducts((prev) => [product, ...prev]);
+        setPage(1);
+        showToast(`${product.name} added`);
+      }
+      setModalOpen(false);
+    } catch (err) {
+      setFormError(err.message);
+    } finally {
+      setSaving(false);
     }
-    setModalOpen(false);
   };
 
-  const confirmDelete = () => {
-    setProducts((prev) => prev.filter((p) => p.id !== toDelete.id));
-    showToast(`${toDelete.name} deleted`);
+  const confirmDelete = async () => {
+    const target = toDelete;
     setToDelete(null);
+    try {
+      await api.del(`/api/products/${target.id}`);
+      setProducts((prev) => prev.filter((p) => p.id !== target.id));
+      showToast(`${target.name} deleted`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   };
 
   const actions = (p) => (
@@ -153,6 +177,17 @@ const Products = () => {
   );
 
   const sortProps = { sortKey, sortDir, onSort: toggleSort };
+
+  if (loading || error) {
+    return (
+      <Page>
+        <PageHeader title="Products" subtitle={loading ? "Loading your products..." : "Something went wrong."} />
+        <Card className="overflow-hidden">
+          {loading ? <TableSkeleton /> : <ErrorState message={error} onRetry={reload} />}
+        </Card>
+      </Page>
+    );
+  }
 
   return (
     <Page>
@@ -269,6 +304,12 @@ const Products = () => {
         description={editingId ? "Change the details, then save." : "It appears in your inventory right away."}
       >
         <form onSubmit={handleSave} className="space-y-4">
+          {formError && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-lg bg-rose-50 px-3.5 py-3 text-sm text-rose-700">
+              <AlertCircle size={17} className="mt-0.5 shrink-0" />
+              {formError}
+            </div>
+          )}
           <Field label="Product name" icon={Package}>
             <input
               required
@@ -307,6 +348,7 @@ const Products = () => {
                 required
                 type="number"
                 min="0"
+                step="1"
                 value={form.stock}
                 onChange={(e) => setForm({ ...form, stock: e.target.value })}
                 className={`${inputClass} pl-3!`}
@@ -317,7 +359,9 @@ const Products = () => {
             <GhostButton type="button" onClick={() => setModalOpen(false)}>
               Cancel
             </GhostButton>
-            <PrimaryButton type="submit">{editingId ? "Save changes" : "Add product"}</PrimaryButton>
+            <PrimaryButton type="submit" disabled={saving}>
+              {saving ? "Saving..." : editingId ? "Save changes" : "Add product"}
+            </PrimaryButton>
           </div>
         </form>
       </Modal>

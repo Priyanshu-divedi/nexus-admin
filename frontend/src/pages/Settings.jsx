@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { UserRound, Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { Page, PageHeader, PrimaryButton, Card, Field, Avatar, inputClass, useToast } from "./ui";
+import { useAuth } from "../context/AuthContext";
+import { api } from "../services/api";
 
 const strengthMeta = [
   { label: "Too short", color: "bg-rose-500" },
@@ -38,7 +40,7 @@ const Toggle = ({ checked, onChange, label, description }) => (
     >
       <span
         className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-          checked ? "left-5.5" : "left-0.5"
+          checked ? "left-[22px]" : "left-0.5"
         }`}
       />
     </button>
@@ -57,11 +59,14 @@ const Section = ({ title, description, children }) => (
 );
 
 const Settings = () => {
+  const { user, updateUser } = useAuth();
   const [formData, setFormData] = useState({
-    name: "Admin User",
-    email: "admin@nexus.com",
+    name: user?.name ?? "",
+    email: user?.email ?? "",
+    currentPassword: "",
     password: "",
   });
+  const [saving, setSaving] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [prefs, setPrefs] = useState({ orders: true, weekly: true, marketing: false });
   const [toast, showToast] = useToast();
@@ -70,11 +75,39 @@ const Settings = () => {
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    showToast("Changes saved");
-    setFormData((prev) => ({ ...prev, password: "" }));
-    setShowPassword(false);
+
+    const name = formData.name.trim();
+    const email = formData.email.trim();
+    const profileChanged = name !== user.name || email.toLowerCase() !== user.email;
+    const passwordChanged = formData.password.length > 0;
+
+    if (passwordChanged && !formData.currentPassword) {
+      showToast("Enter your current password to set a new one", "error");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (profileChanged) {
+        const data = await api.put("/api/auth/profile", { name, email });
+        updateUser(data.user);
+      }
+      if (passwordChanged) {
+        await api.put("/api/auth/password", {
+          currentPassword: formData.currentPassword,
+          newPassword: formData.password,
+        });
+      }
+      showToast(profileChanged || passwordChanged ? "Changes saved" : "Nothing to save");
+      setFormData((prev) => ({ ...prev, currentPassword: "", password: "" }));
+      setShowPassword(false);
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -99,6 +132,19 @@ const Settings = () => {
           </Section>
 
           <Section title="Password" description="Leave this blank to keep your current password.">
+            <div className="mb-4">
+              <Field label="Current password" icon={Lock}>
+                <input
+                  type="password"
+                  name="currentPassword"
+                  autoComplete="current-password"
+                  value={formData.currentPassword}
+                  onChange={handleChange}
+                  placeholder="Only needed to set a new password"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
             <Field label="New password" icon={Lock} hint="Use at least 8 characters.">
               <input
                 type={showPassword ? "text" : "password"}
@@ -162,7 +208,9 @@ const Settings = () => {
           </Section>
 
           <div className="flex justify-end pt-6">
-            <PrimaryButton type="submit">Save changes</PrimaryButton>
+            <PrimaryButton type="submit" disabled={saving}>
+              {saving ? "Saving..." : "Save changes"}
+            </PrimaryButton>
           </div>
         </Card>
       </form>

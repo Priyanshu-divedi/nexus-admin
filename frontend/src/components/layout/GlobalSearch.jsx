@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search, LayoutDashboard, Users, Package, ShoppingBag, CornerDownLeft } from "lucide-react";
-import { initialUsers } from "../../data/users";
-import { initialProducts } from "../../data/products";
-import { initialOrders } from "../../data/orders";
+import { api } from "../../services/api";
+import { useAuth } from "../../context/AuthContext";
 
 const pages = [
   { label: "Dashboard", to: "/" },
@@ -15,20 +14,10 @@ const pages = [
   { label: "Settings", to: "/settings" },
 ];
 
-// Read what the pages have saved; fall back to the sample data on a first visit.
-const load = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
-
 const groupIcons = { Pages: LayoutDashboard, Users, Products: Package, Orders: ShoppingBag };
 const MAX_PER_GROUP = 4;
 
-const buildResults = (query) => {
+const buildResults = (query, data) => {
   const q = query.trim().toLowerCase();
   if (!q) return [];
   const has = (...parts) => parts.join(" ").toLowerCase().includes(q);
@@ -41,19 +30,19 @@ const buildResults = (query) => {
     },
     {
       name: "Users",
-      items: load("nexus_users", initialUsers)
+      items: data.users
         .filter((u) => has(u.name, u.email))
         .map((u) => ({ key: `u${u.id}`, title: u.name, sub: u.email, to: to("/users", u.name) })),
     },
     {
       name: "Products",
-      items: load("nexus_products", initialProducts)
+      items: data.products
         .filter((p) => has(p.name, p.category))
         .map((p) => ({ key: `r${p.id}`, title: p.name, sub: p.category, to: to("/products", p.name) })),
     },
     {
       name: "Orders",
-      items: load("nexus_orders", initialOrders)
+      items: data.orders
         .filter((o) => has(o.id, o.customer))
         .map((o) => ({ key: `o${o.id}`, title: o.id, sub: `${o.customer}, ${o.status}`, to: to("/orders", o.id) })),
     },
@@ -72,7 +61,30 @@ const GlobalSearch = ({ autoFocus = false, onDone, inputClass, showHint = false,
   const wrapRef = useRef(null);
   const inputRef = useRef(null);
 
-  const groups = useMemo(() => buildResults(query), [query, open]);
+  const { user } = useAuth();
+  const [data, setData] = useState({ users: [], products: [], orders: [] });
+  const lastLoad = useRef(0);
+
+  // Fetch fresh data when the search opens (at most once every 30 seconds)
+  useEffect(() => {
+    if (!open || Date.now() - lastLoad.current < 30000) return;
+    lastLoad.current = Date.now();
+
+    const isAdmin = user?.role === "Admin"; // only admins may list users
+    Promise.allSettled([
+      isAdmin ? api.get("/api/users") : Promise.resolve({ users: [] }),
+      api.get("/api/products"),
+      api.get("/api/orders"),
+    ]).then(([u, p, o]) =>
+      setData({
+        users: u.status === "fulfilled" ? u.value.users : [],
+        products: p.status === "fulfilled" ? p.value.products : [],
+        orders: o.status === "fulfilled" ? o.value.orders : [],
+      })
+    );
+  }, [open, user]);
+
+  const groups = useMemo(() => buildResults(query, data), [query, data]);
   const flat = groups.flatMap((g) => g.items);
 
   useEffect(() => {

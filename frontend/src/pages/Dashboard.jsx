@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import useLocalStorage from "../hooks/useLocalStorage";
-import { initialOrders, orderTotal, statusTone } from "../data/orders";
+import useList from "../hooks/useList";
+import { orderTotal, statusTone } from "../data/orders";
 import { ArrowUpRight, IndianRupee, ShoppingBag, Users, TrendingUp, FileText } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -65,7 +65,7 @@ const ChartTooltip = ({ active, payload, label }) => {
 
 const Dashboard = () => {
   const { user } = useAuth();
-  const [orders] = useLocalStorage("nexus_orders", initialOrders);
+  const { items: orders } = useList("/api/orders", "orders");
   const recentOrders = [...orders]
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 4)

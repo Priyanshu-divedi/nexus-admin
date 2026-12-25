@@ -14,11 +14,22 @@ import Orders from "./pages/Orders";
 import Analytics from "./pages/Analytics";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import { Card, ErrorState, LoadingState } from "./pages/ui";
 
 /* Sends anyone who is not logged in to the login page */
 const RequireAuth = ({ children }) => {
-  const { user } = useAuth();
+  const { user, loading, bootError, retrySession } = useAuth();
   const location = useLocation();
+  if (loading) return <LoadingState text="Checking your session..." />;
+  if (bootError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+        <Card className="w-full max-w-md">
+          <ErrorState message={bootError} onRetry={retrySession} />
+        </Card>
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   return children;
 };

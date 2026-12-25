@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { X, Check, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  X,
+  Check,
+  ChevronUp,
+  ChevronDown,
+  ChevronsUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  AlertCircle,
+  RefreshCw,
+} from "lucide-react";
 
 /* Page wrapper + header ------------------------------------------------ */
 export const Page = ({ children }) => (
@@ -22,7 +33,7 @@ export const PageHeader = ({ title, subtitle, action }) => (
 export const PrimaryButton = ({ children, className = "", ...props }) => (
   <button
     {...props}
-    className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-violet-500 px-4 text-sm font-semibold text-white shadow-lg shadow-accent/30 transition hover:brightness-110 active:scale-[0.98] ${className}`}
+    className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-accent to-violet-500 px-4 text-sm font-semibold text-white shadow-lg shadow-accent/30 transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
   >
     {children}
   </button>
@@ -230,8 +241,8 @@ export const useToast = () => {
   const [message, setMessage] = useState(null);
   const timer = useRef();
 
-  const showToast = useCallback((msg) => {
-    setMessage(msg);
+  const showToast = useCallback((msg, tone = "success") => {
+    setMessage({ text: msg, tone });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setMessage(null), 2800);
   }, []);
@@ -243,10 +254,14 @@ export const useToast = () => {
       role="status"
       className="fixed bottom-4 left-4 right-4 z-[80] flex items-center gap-2.5 rounded-xl bg-ink px-4 py-3 text-sm font-medium text-white shadow-xl sm:bottom-6 sm:left-auto sm:right-6"
     >
-      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500">
-        <Check size={13} />
+      <span
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+          message.tone === "error" ? "bg-rose-500" : "bg-emerald-500"
+        }`}
+      >
+        {message.tone === "error" ? <X size={13} /> : <Check size={13} />}
       </span>
-      {message}
+      {message.text}
     </div>
   ) : null;
 
@@ -347,3 +362,45 @@ export const Pagination = ({ page, totalPages, total, pageSize, onChange }) => {
     </div>
   );
 };
+
+/* Loading and error states ---------------------------------------------- */
+export const Spinner = ({ size = 18 }) => <Loader2 size={size} className="animate-spin" aria-hidden="true" />;
+
+export const LoadingState = ({ text = "Loading..." }) => (
+  <div role="status" className="flex min-h-[40vh] flex-col items-center justify-center gap-3 text-mute">
+    <Spinner size={28} />
+    <p className="text-sm">{text}</p>
+  </div>
+);
+
+export const TableSkeleton = ({ rows = 5 }) => (
+  <div role="status" aria-label="Loading" className="divide-y divide-line">
+    {Array.from({ length: rows }).map((_, i) => (
+      <div key={i} className="flex items-center gap-4 px-5 py-4">
+        <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-line" />
+        <div className="flex-1 space-y-2">
+          <div className="h-3 w-1/3 animate-pulse rounded bg-line" />
+          <div className="h-3 w-1/2 animate-pulse rounded bg-line/70" />
+        </div>
+        <div className="hidden h-6 w-16 animate-pulse rounded-full bg-line sm:block" />
+      </div>
+    ))}
+  </div>
+);
+
+export const ErrorState = ({ message, onRetry }) => (
+  <div role="alert" className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+      <AlertCircle size={22} />
+    </span>
+    <div>
+      <p className="text-sm font-semibold text-ink">This page could not load</p>
+      <p className="mt-1 text-sm text-mute">{message}</p>
+    </div>
+    {onRetry && (
+      <GhostButton onClick={onRetry}>
+        <RefreshCw size={15} /> Try again
+      </GhostButton>
+    )}
+  </div>
+);

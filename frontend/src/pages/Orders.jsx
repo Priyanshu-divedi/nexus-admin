@@ -25,11 +25,14 @@ import {
   StatStrip,
   Modal,
   EmptyState,
+  TableSkeleton,
+  ErrorState,
   inputClass,
   useToast,
 } from "./ui";
-import useLocalStorage from "../hooks/useLocalStorage";
-import { initialOrders, orderTotal, orderStatuses, statusTone, formatDate } from "../data/orders";
+import useList from "../hooks/useList";
+import { api } from "../services/api";
+import { orderTotal, orderStatuses, statusTone, formatDate } from "../data/orders";
 
 const PAGE_SIZE = 6;
 const inr = (n) => `₹${n.toLocaleString("en-IN")}`;
@@ -60,7 +63,7 @@ const downloadCSV = (rows, filename) => {
 };
 
 const Orders = () => {
-  const [orders, setOrders] = useLocalStorage("nexus_orders", initialOrders);
+  const { items: orders, setItems: setOrders, loading, error, reload } = useList("/api/orders", "orders");
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const [search, setSearch] = useState(urlQuery);
@@ -117,9 +120,14 @@ const Orders = () => {
     }
   };
 
-  const updateStatus = (id, status) => {
-    setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
-    showToast(`${id} marked as ${status}`);
+  const updateStatus = async (id, status) => {
+    try {
+      const { order } = await api.put(`/api/orders/${encodeURIComponent(id)}`, { status });
+      setOrders((prev) => prev.map((o) => (o.id === id ? order : o)));
+      showToast(`${id} marked as ${status}`);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
   };
 
   const SortHeader = ({ label, k, align = "left" }) => {
@@ -142,6 +150,18 @@ const Orders = () => {
   };
 
   const itemCount = (o) => o.items.reduce((s, i) => s + i.qty, 0);
+
+  if (loading || error) {
+    return (
+      <Page>
+        <PageHeader title="Orders" subtitle={loading ? "Loading your orders..." : "Something went wrong."} />
+        <Card className="overflow-hidden">
+          {loading ? <TableSkeleton /> : <ErrorState message={error} onRetry={reload} />}
+        </Card>
+        {toast}
+      </Page>
+    );
+  }
 
   return (
     <Page>

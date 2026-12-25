@@ -2,7 +2,11 @@ import { useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, Sparkles, TrendingUp, ShieldCheck, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { Field, PrimaryButton, inputClass } from "./ui";
+import { Field, PrimaryButton, LoadingState, inputClass } from "./ui";
+
+// Optional public demo account. Set both in your hosting settings to show the demo box.
+const DEMO_EMAIL = import.meta.env.VITE_DEMO_EMAIL;
+const DEMO_PASSWORD = import.meta.env.VITE_DEMO_PASSWORD;
 
 const highlights = [
   { icon: TrendingUp, text: "Track revenue, orders and growth in one place" },
@@ -10,7 +14,7 @@ const highlights = [
 ];
 
 const Login = () => {
-  const { user, login } = useAuth();
+  const { user, login, loading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || "/";
@@ -20,19 +24,23 @@ const Login = () => {
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   if (user) return <Navigate to={from} replace />;
+  if (loading) return <LoadingState text="Checking your session..." />;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const result = login(email, password, remember);
+    setSubmitting(true);
+    const result = await login(email, password, remember);
+    setSubmitting(false);
     if (result.ok) navigate(from, { replace: true });
     else setError(result.error);
   };
 
   const fillDemo = () => {
-    setEmail("admin@nexus.com");
-    setPassword("admin123");
+    setEmail(DEMO_EMAIL);
+    setPassword(DEMO_PASSWORD);
     setError("");
   };
 
@@ -86,7 +94,7 @@ const Login = () => {
           <h2 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">Welcome back</h2>
           <p className="mt-1.5 text-sm text-mute">Log in to your admin account.</p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-4">
+          <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate={false}>
             {error && (
               <div
                 role="alert"
@@ -146,24 +154,26 @@ const Login = () => {
               Keep me logged in
             </label>
 
-            <PrimaryButton type="submit" className="!h-11 w-full">
-              Log in
+            <PrimaryButton type="submit" disabled={submitting} className="!h-11 w-full">
+              {submitting ? "Logging in..." : "Log in"}
             </PrimaryButton>
           </form>
 
-          <div className="mt-6 rounded-xl border border-dashed border-accent/40 bg-accent/5 p-4 text-sm">
-            <p className="font-semibold text-ink">Demo account</p>
-            <p className="mt-1 text-mute">
-              admin@nexus.com <span className="text-faint">/</span> admin123
-            </p>
-            <button
-              type="button"
-              onClick={fillDemo}
-              className="mt-2 text-sm font-semibold text-accent hover:underline"
-            >
-              Fill in demo details
-            </button>
-          </div>
+          {DEMO_EMAIL && DEMO_PASSWORD && (
+            <div className="mt-6 rounded-xl border border-dashed border-accent/40 bg-accent/5 p-4 text-sm">
+              <p className="font-semibold text-ink">Demo account</p>
+              <p className="mt-1 text-mute">
+                {DEMO_EMAIL} <span className="text-faint">/</span> {DEMO_PASSWORD}
+              </p>
+              <button
+                type="button"
+                onClick={fillDemo}
+                className="mt-2 text-sm font-semibold text-accent hover:underline"
+              >
+                Fill in demo details
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
