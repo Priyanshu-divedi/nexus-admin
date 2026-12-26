@@ -1,16 +1,21 @@
 # NexusAdmin
 
-A modern admin dashboard for managing users, products and orders. Built with React, Vite and Tailwind CSS. Works on phones, tablets and desktops, and comes with a dark mode.
+A full-stack admin dashboard for managing users, products and orders. The frontend is built with React, Vite and Tailwind CSS. The backend is an Express API with a MongoDB database. It works on phones, tablets and desktops, and comes with a dark mode.
 
-**Live demo:** https://nexus-admin-lilac.vercel.app/
+**Live app:** https://nexus-admin-lilac.vercel.app/
 
-**Demo login:** `admin@nexus.com` / `admin123`
+**API health check:** https://nexus-admin-api-2enf.onrender.com/api/health
+
+> The backend runs on a free Render plan and goes to sleep when nobody uses it. The first request after a break can take 30 to 60 seconds. After that it is fast.
+
+Accounts are created by an admin, so there is no public sign-up. To try the app yourself, run it on your computer (steps below) and log in with the admin account you create when you seed the database.
 
 ![Dashboard](docs/dashboard-light.png)
 
 ## Features
 
-- **Login and protected pages.** Pages open only after login, and the app sends you back to the page you asked for. "Keep me logged in" is supported.
+- **Real login.** Secure sign-in with JWT tokens and hashed passwords. Pages open only after login, and the app sends you back to the page you asked for. "Keep me logged in" is supported.
+- **Roles.** Admin, Editor and User. Only admins manage users. Admins and editors can change products and orders. Only admins can delete orders.
 - **Dashboard.** Key numbers, a 7-day revenue chart, top products and recent orders.
 - **Users.** Add, edit and delete users. Search, filter by role, sort by column and move through pages.
 - **Products.** The same tools as Users, plus stock badges for in stock, low stock and out of stock.
@@ -20,7 +25,7 @@ A modern admin dashboard for managing users, products and orders. Built with Rea
 - **Search from the top bar.** Find any user, product, order or page. Click a result to open it, or press `Ctrl+K` to jump to the search box.
 - **Dark mode.** One click in the top bar. Your choice is remembered.
 - **Responsive.** Tables turn into cards on small screens, and the sidebar becomes a drawer.
-- **Saved data.** Your changes stay after a refresh (stored in the browser).
+- **Saved data.** Everything is stored in MongoDB, so changes stay for everyone and after every refresh.
 
 ## Screenshots
 
@@ -39,26 +44,72 @@ A modern admin dashboard for managing users, products and orders. Built with Rea
 - [React Router](https://reactrouter.com)
 - [Recharts](https://recharts.org) for charts
 - [Lucide](https://lucide.dev) for icons
-- Deployed on [Vercel](https://vercel.com)
+- [Node.js](https://nodejs.org) and [Express](https://expressjs.com) for the API
+- [MongoDB Atlas](https://www.mongodb.com/atlas) and [Mongoose](https://mongoosejs.com) for the database
+- JWT and bcrypt for login
+- Frontend on [Vercel](https://vercel.com), backend on [Render](https://render.com)
 
 ## Run it on your computer
 
-You need [Node.js](https://nodejs.org) installed.
+You need [Node.js](https://nodejs.org) and a free [MongoDB Atlas](https://www.mongodb.com/atlas) database.
+
+**1. Get the code**
 
 ```bash
 git clone https://github.com/Priyanshu-divedi/nexus-admin.git
-cd nexus-admin/frontend
+cd nexus-admin
+```
+
+**2. Start the backend**
+
+```bash
+cd backend
+npm install
+```
+
+Copy `.env.example` to `.env` and fill in your own values:
+
+| Variable | What it is |
+| --- | --- |
+| `MONGODB_URI` | Your MongoDB Atlas connection string |
+| `JWT_SECRET` | A long random text, at least 32 characters |
+| `CLIENT_URL` | The frontend address, for example `http://localhost:5173` |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | The first admin account, used by the seed script |
+
+Never commit your `.env` file. Then load the starting data and run the API:
+
+```bash
+npm run seed
+npm run dev
+```
+
+The API runs on `http://localhost:5000`.
+
+**3. Start the frontend**
+
+Open a second terminal:
+
+```bash
+cd frontend
 npm install
 npm run dev
 ```
 
-Then open the address that the terminal shows, usually `http://localhost:5173`.
+Open the address that the terminal shows, usually `http://localhost:5173`, and log in with the admin account from your `.env`.
 
-To make a production build:
+To point the frontend at a different API, set `VITE_API_URL` (for example in `frontend/.env`). To make a production build, run `npm run build` in `frontend`.
 
-```bash
-npm run build
-```
+## API overview
+
+| Area | Routes | Who can use it |
+| --- | --- | --- |
+| Auth | `POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/profile`, `PUT /api/auth/password` | Login is public, the rest need a login |
+| Users | `GET/POST /api/users`, `PUT/DELETE /api/users/:id` | Admin |
+| Products | `GET /api/products`, `POST/PUT/DELETE /api/products` | Everyone can read, Admin and Editor can change |
+| Orders | `GET/POST/PUT /api/orders`, `DELETE /api/orders/:id` | Everyone can read, Admin and Editor can change, Admin can delete |
+| Health | `GET /api/health` | Public |
+
+The login route allows 10 tries per 15 minutes for each IP address and email, to slow down password guessing.
 
 ## Project structure
 
@@ -68,21 +119,24 @@ nexus-admin
 │   └── src
 │       ├── components  Sidebar, top bar and search
 │       ├── context     Login and theme state
-│       ├── data        Sample users, products and orders
-│       ├── hooks       Saving data in the browser
+│       ├── hooks       Loading lists from the API
+│       ├── services    API client and token storage
 │       └── pages       Dashboard, Users, Products, Orders and more
-└── backend             Express and MongoDB API (in progress)
+└── backend             Express API
+    ├── models          User, Product and Order
+    ├── controllers     The logic for each route
+    ├── routes          URL paths
+    ├── middleware      Login check, roles, rate limit and errors
+    └── seed.js         Adds the first admin and sample data
 ```
 
 ## What is next
 
-- Connect the backend so login and data are stored in a real database
+- Create orders from the app
 - Image upload for products
+- Real numbers on the Dashboard and Analytics pages
+- Forgot password
 - Invoice download for orders
-
-## About the data
-
-This version uses sample data and a demo login, and it saves changes in your browser only. Real accounts and a shared database come with the backend.
 
 ## Author
 
